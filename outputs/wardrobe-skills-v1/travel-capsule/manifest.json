@@ -1,0 +1,20 @@
+{
+  "id": "travel-capsule",
+  "name": "旅行胶囊衣橱",
+  "version": "1.0.0",
+  "description": "用户按旅行日期和活动安排打包少量衣物、规划多天搭配时使用。",
+  "entrypoint": "SKILL.md",
+  "required_tools": [
+    "wardrobe.query"
+  ],
+  "optional_tools": [
+    "weather.lookup",
+    "knowledge.search"
+  ],
+  "permissions": [
+    "read_selected_user_data"
+  ],
+  "runtime": "host-managed",
+  "activation": "explicit selection or intent routing among user-enabled skills",
+  "output_schema": "references/output.schema.json"
+}

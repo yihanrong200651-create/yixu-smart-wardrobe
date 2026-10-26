@@ -1,0 +1,120 @@
+/* ===== 衣序 · 美化层（加载于 polish.css 之后） ===== */
+
+/* 基础质感 */
+html{scroll-behavior:smooth}
+body{
+  font-family:'Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+/* 衬线标题统一换用更精致的宋体系 */
+.brand,.hero h1,.form h2,.chatbox h2,.empty h3{
+  font-family:'Noto Serif SC','Songti SC','SimSun',serif;
+}
+::selection{background:#a4794133;color:#20392c}
+
+/* 细滚动条 */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#c3ccb8;border-radius:8px;border:3px solid var(--paper,#f6f5ef)}
+::-webkit-scrollbar-thumb:hover{background:#9fae90}
+
+/* 页面背景细腻颗粒 */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(#20392c08 1px,transparent 1px);
+  background-size:26px 26px;
+  opacity:.55;
+}
+main,aside{position:relative;z-index:1}
+
+/* 顶部条 */
+.top{font-size:10px;letter-spacing:2.5px;color:#7d8b7e}
+.pill{
+  display:inline-flex;align-items:center;gap:7px;
+  background:#ffffffa6;backdrop-filter:blur(6px);
+  box-shadow:0 2px 10px #234b390a;
+}
+.pill::first-letter{color:#3f8f5f}
+
+/* Hero 标题渐变强调 */
+.hero h1{
+  background:linear-gradient(100deg,#1e3a2b 30%,#2e5a41 55%,#a47941 90%);
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.eyebrow{display:inline-flex;align-items:center;gap:10px}
+.eyebrow::before{content:'';width:26px;height:1px;background:#a47941;opacity:.7}
+
+/* Hero 插画轻微漂浮 */
+.heroart svg{animation:floaty 7s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+
+/* 统计数字下缀金线 */
+.stats b{position:relative;padding-bottom:4px}
+.stats b::after{content:'';position:absolute;left:0;bottom:0;width:20px;height:2px;background:#a47941;border-radius:2px;opacity:.75}
+
+/* 按钮光泽扫过 */
+.btn{position:relative;overflow:hidden}
+.btn::after{
+  content:'';position:absolute;top:0;left:-80%;width:50%;height:100%;
+  background:linear-gradient(105deg,transparent,#ffffff38,transparent);
+  transform:skewX(-20deg);transition:left .55s ease;pointer-events:none;
+}
+.btn:hover:not(:disabled)::after{left:130%}
+.btn.light::after{background:linear-gradient(105deg,transparent,#234b3912,transparent)}
+
+/* 导航悬停细节 */
+nav button{position:relative}
+nav button span{display:inline-block;transition:transform .25s}
+nav button:hover span{transform:scale(1.15)}
+nav button.active{position:relative}
+nav button.active::before{
+  content:'';position:absolute;left:9px;top:50%;transform:translateY(-50%);
+  width:3px;height:16px;border-radius:3px;background:#a47941;
+}
+
+/* 卡片入场与悬停光晕 */
+.card{animation:cardIn .5s cubic-bezier(.22,.8,.36,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
+.card:hover{border-color:#a4794185}
+.card .art::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(120deg,transparent 35%,#ffffff4d 50%,transparent 65%);
+  transform:translateX(-110%);transition:transform .7s ease;
+}
+.card:hover .art::after{transform:translateX(110%)}
+.badge{backdrop-filter:blur(5px);box-shadow:0 2px 8px #234b3912;letter-spacing:1px}
+
+/* 页面切换淡入 */
+.page.active{animation:pageIn .45s ease both}
+@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* 页签切换柔和 */
+.tabs button{transition:background .25s,color .25s}
+.tools{box-shadow:0 6px 18px #234b3908}
+
+/* 详情弹窗更通透 */
+dialog{backdrop-filter:blur(3px)}
+dialog::backdrop{background:#14251bd4;backdrop-filter:blur(7px)}
+
+/* 头像预览氛围 */
+.avatar-preview svg{animation:floaty 8s ease-in-out infinite}
+
+/* 问答条目可点感 */
+.question{transition:transform .2s,background .2s,box-shadow .2s;cursor:default}
+.question:hover{transform:translateX(5px);background:#ffffffd4;box-shadow:0 4px 14px #234b3910}
+
+/* Toast 弹出动画 */
+.toast.show{animation:toastIn .35s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* 空状态更轻 */
+.empty{border-style:dashed;background:#ffffff66}
+
+/* 低动态偏好降级 */
+@media(prefers-reduced-motion:reduce){
+  .heroart svg,.avatar-preview svg{animation:none!important}
+  .card,.page.active,.toast.show{animation:none!important}
+  .card .art::after,.btn::after{display:none}
+}

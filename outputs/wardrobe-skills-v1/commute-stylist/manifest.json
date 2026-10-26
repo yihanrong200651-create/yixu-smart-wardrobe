@@ -1,0 +1,20 @@
+{
+  "id": "commute-stylist",
+  "name": "通勤穿搭",
+  "version": "1.0.0",
+  "description": "用户要求上班、商务会面或工作场景搭配时使用；处理工作着装、舒适度和天气限制。",
+  "entrypoint": "SKILL.md",
+  "required_tools": [
+    "wardrobe.query"
+  ],
+  "optional_tools": [
+    "weather.lookup",
+    "knowledge.search"
+  ],
+  "permissions": [
+    "read_selected_user_data"
+  ],
+  "runtime": "host-managed",
+  "activation": "explicit selection or intent routing among user-enabled skills",
+  "output_schema": "references/output.schema.json"
+}
