@@ -1,0 +1,6 @@
+garment_id,name,category,color,style,season,image_url,status
+DEMO-T01,演示白衬衫,top,白色,通勤,春秋,,demo
+DEMO-B01,演示黑西裤,bottom,黑色,通勤,四季,,demo
+DEMO-S01,演示黑皮鞋,shoes,黑色,正式,四季,,demo
+DEMO-T02,演示蓝T恤,top,蓝色,休闲,夏季,,demo
+DEMO-B02,演示牛仔裤,bottom,蓝色,休闲,春秋,,demo

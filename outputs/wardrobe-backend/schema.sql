@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS users(id uuid PRIMARY KEY,email text UNIQUE NOT NULL,password_hash text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS sessions(token_hash text PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS assets(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),mime text NOT NULL,size_bytes bigint NOT NULL,storage_key text UNIQUE NOT NULL,purpose text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS garments(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),name text NOT NULL,category text NOT NULL,tags jsonb NOT NULL DEFAULT '[]',attributes jsonb NOT NULL DEFAULT '{}',asset_id uuid REFERENCES assets(id),created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS avatars(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),name text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS avatar_versions(id uuid PRIMARY KEY,avatar_id uuid NOT NULL REFERENCES avatars(id) ON DELETE CASCADE,user_id uuid NOT NULL REFERENCES users(id),parameters jsonb NOT NULL,reference_asset_ids uuid[] NOT NULL DEFAULT '{}',created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS conversations(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),provider_id text,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS generation_tasks(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),type text NOT NULL,status text NOT NULL CHECK(status IN ('dispatching','queued','processing','succeeded','failed','dispatch_unknown')),input jsonb NOT NULL,output_asset_ids uuid[] NOT NULL DEFAULT '{}',error text,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS garments_owner ON garments(user_id);
+CREATE INDEX IF NOT EXISTS assets_owner ON assets(user_id);
+CREATE INDEX IF NOT EXISTS tasks_owner ON generation_tasks(user_id);

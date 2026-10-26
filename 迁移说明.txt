@@ -1,0 +1,8 @@
+项目已迁移至 E:\codex\衣序智能衣橱。
+
+前端：E:\codex\衣序智能衣橱\outputs\衣序-智能衣橱.html
+后端：E:\codex\衣序智能衣橱\outputs\wardrobe-backend
+代码包：E:\codex\衣序智能衣橱\outputs\衣序后端代码.zip
+
+后续操作和修改在 E 盘项目目录进行。PostgreSQL 本身仍在 F:\PostgreSQL\17。
+后端测试命令：在后端目录执行 npm test 或 npm run test:integration。

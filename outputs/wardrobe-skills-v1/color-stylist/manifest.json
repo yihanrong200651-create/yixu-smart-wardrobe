@@ -1,0 +1,19 @@
+{
+  "id": "color-stylist",
+  "name": "配色助手",
+  "version": "1.0.0",
+  "description": "用户分析现有搭配颜色、请求配色替换或点缀色时使用；颜色判断与事实分开。",
+  "entrypoint": "SKILL.md",
+  "required_tools": [],
+  "optional_tools": [
+    "wardrobe.query",
+    "image.analyze",
+    "knowledge.search"
+  ],
+  "permissions": [
+    "read_selected_user_data"
+  ],
+  "runtime": "host-managed",
+  "activation": "explicit selection or intent routing among user-enabled skills",
+  "output_schema": "references/output.schema.json"
+}

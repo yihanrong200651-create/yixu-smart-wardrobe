@@ -1,0 +1,14 @@
+{
+  "local_structure_checks": "passed",
+  "packages": 5,
+  "checks": [
+    "entrypoint metadata",
+    "reference paths",
+    "JSON parse and schema field consistency",
+    "ZIP integrity and path safety",
+    "catalog hashes"
+  ],
+  "bundled_validator": "not_run_missing_PyYAML",
+  "model_behavior": "not_tested",
+  "website_integration": "not_implemented"
+}

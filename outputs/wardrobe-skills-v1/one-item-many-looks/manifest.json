@@ -1,0 +1,19 @@
+{
+  "id": "one-item-many-looks",
+  "name": "一衣多穿",
+  "version": "1.0.0",
+  "description": "用户指定某件衣服并要求多套搭配或重复利用时使用；每套保留指定单品。",
+  "entrypoint": "SKILL.md",
+  "required_tools": [
+    "wardrobe.query"
+  ],
+  "optional_tools": [
+    "knowledge.search"
+  ],
+  "permissions": [
+    "read_selected_user_data"
+  ],
+  "runtime": "host-managed",
+  "activation": "explicit selection or intent routing among user-enabled skills",
+  "output_schema": "references/output.schema.json"
+}

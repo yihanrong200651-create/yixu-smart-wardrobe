@@ -1,0 +1,20 @@
+{
+  "id": "jewelry-stylist",
+  "name": "首饰搭配",
+  "version": "1.0.0",
+  "description": "用户希望给服装搭配项链、耳饰、手链、戒指等首饰时使用。",
+  "entrypoint": "SKILL.md",
+  "required_tools": [
+    "wardrobe.query"
+  ],
+  "optional_tools": [
+    "image.analyze",
+    "knowledge.search"
+  ],
+  "permissions": [
+    "read_selected_user_data"
+  ],
+  "runtime": "host-managed",
+  "activation": "explicit selection or intent routing among user-enabled skills",
+  "output_schema": "references/output.schema.json"
+}
