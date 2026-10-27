@@ -13,7 +13,9 @@ class Check(HTMLParser):
 c=Check();c.feed((out/'衣序-智能衣橱.html').read_text(encoding='utf-8-sig'))
 assert len(c.ids)==len(set(c.ids))
 for i in ['garment-grid','jewelry-grid','view-photo','view-draft','detail','search','profile-form']:assert i in c.ids
-for f in c.assets:assert (out/f).is_file(),f
+for f in c.assets:
+ if f.startswith('http://') or f.startswith('https://'): continue
+ assert (out/f).is_file(),f
 for f in ['app.js','enhance.js','enhance.css','polish.css']:
  assert (out/f).read_bytes()==(dist/f).read_bytes()
 print('PASS: unique IDs, retained feature hooks, local assets, synchronized copies')
