@@ -39,3 +39,22 @@ function MotionLayer(){
 }
 const motionHost=document.createElement('div');motionHost.className='wardrobe-spark-layer';motionHost.setAttribute('aria-hidden','true');document.body.append(motionHost);createRoot(motionHost).render(<MotionLayer/>);
 const flow=document.createElement('div');flow.className='wardrobe-flow';flow.setAttribute('aria-hidden','true');flow.innerHTML='<i></i><i></i><i></i>';document.body.prepend(flow);
+
+import Waves from './react-bits/Waves';
+function RibbonWaves(){
+ const [quiet,setQuiet]=useState(matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const [narrow,setNarrow]=useState(matchMedia('(max-width: 650px)').matches);
+ const [hidden,setHidden]=useState(document.hidden);
+ useEffect(()=>{
+  const m=matchMedia('(prefers-reduced-motion: reduce)'),n=matchMedia('(max-width: 650px)');
+  const update=()=>{setQuiet(m.matches);setNarrow(n.matches)},visibility=()=>setHidden(document.hidden);
+  m.addEventListener('change',update);n.addEventListener('change',update);document.addEventListener('visibilitychange',visibility);
+  return()=>{m.removeEventListener('change',update);n.removeEventListener('change',update);document.removeEventListener('visibilitychange',visibility)};
+ },[]);
+ // Keep the CSS ribbon fallback for reduced motion, mobile and unavailable WebGL.
+ return quiet||narrow?null:<Waves lineColor="#82b4d6" accentColor="#bfa36c" spacing={24} lineWidth={1} rotation={-28} amplitude={48} scale={1.2} twist={1.1} speed={0.7} mouseRadius={140} mouseStrength={0.45} clickRipple={false} opacity={0.5} fade={0.4} dpr={1} paused={hidden}/>;
+}
+const ribbon=document.createElement('div');ribbon.className='wardrobe-ribbons';ribbon.setAttribute('aria-hidden','true');document.body.prepend(ribbon);createRoot(ribbon).render(<RibbonWaves/>);
+for(const art of document.querySelectorAll('.heroart')){
+ const orbit=document.createElement('div');orbit.className='atelier-orbit';orbit.setAttribute('aria-hidden','true');orbit.innerHTML='<span></span><span></span><span></span>';art.prepend(orbit);
+}
