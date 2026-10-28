@@ -18,3 +18,7 @@ uploads/
 backup-before-*/
 /data/
 /outputs/endpoint.txt
+
+# Generated public category artwork only; personal images remain excluded.
+!/work/wardrobe-site/dist/assets/category-demo/*.png
+!/outputs/assets/category-demo/*.png
