@@ -21,11 +21,13 @@ function MotionLayer(){
   const media=matchMedia('(prefers-reduced-motion: reduce)');
   const update=()=>setQuiet(media.matches);
   const visibility=()=>document.documentElement.classList.toggle('motion-paused',document.hidden);
+  let lastMousePress=0;
   const burst=e=>{
    const card=e.target.closest?.('.card');
    if(!card||media.matches||document.hidden)return;
    if(e.type==='pointerdown'&&(e.button!==0||e.pointerType!=='mouse'))return;
-   if(e.type==='click'&&e.detail!==0&&e.pointerType==='mouse')return;
+   if(e.type==='pointerdown')lastMousePress=performance.now();
+   if(e.type==='click'&&e.detail!==0&&(e.pointerType==='mouse'||performance.now()-lastMousePress<600))return;
    const rect=card.getBoundingClientRect();
    sparks.current?.spark(e.detail===0&&e.type==='click'?rect.left+rect.width/2:e.clientX,e.detail===0&&e.type==='click'?rect.top+rect.height/2:e.clientY);
   };
