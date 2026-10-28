@@ -58,3 +58,24 @@ const ribbon=document.createElement('div');ribbon.className='wardrobe-ribbons';r
 for(const art of document.querySelectorAll('.heroart')){
  const orbit=document.createElement('div');orbit.className='atelier-orbit';orbit.setAttribute('aria-hidden','true');orbit.innerHTML='<span></span><span></span><span></span>';art.prepend(orbit);
 }
+
+import BlurText from './react-bits/BlurText';
+function ScrollText({text}){
+ const [quiet,setQuiet]=useState(matchMedia('(prefers-reduced-motion: reduce)').matches);
+ useEffect(()=>{const m=matchMedia('(prefers-reduced-motion: reduce)');const f=()=>setQuiet(m.matches);m.addEventListener('change',f);return()=>m.removeEventListener('change',f)},[]);
+ return quiet?<span>{text}</span>:<BlurText text={text} animateBy="letters" delay={24} direction="bottom" threshold={0.25} rootMargin="0px 0px -20px 0px" stepDuration={0.24} animationFrom={{opacity:0,y:20,filter:'blur(3px)'}} animationTo={[{opacity:1,y:-4,filter:'blur(0px)'},{opacity:1,y:0,filter:'blur(0px)'}]} className="wardrobe-scroll-text"/>;
+}
+const scrollRoots=new Map();
+function mountScrollText(){
+ for(const [el,root] of scrollRoots){if(!el.isConnected){root.unmount();scrollRoots.delete(el)}}
+ for(const el of document.querySelectorAll('.hero p,.section-toolbar h2,.form h2,.chatbox h2,.card h3,.question')){
+  if(scrollRoots.has(el))continue;
+  const text=el.textContent.trim();if(!text)continue;
+  // Keep a continuous accessible label instead of announcing individual characters.
+  el.setAttribute('aria-label',text);const host=document.createElement('span');host.setAttribute('aria-hidden','true');el.replaceChildren(host);
+  const root=createRoot(host);scrollRoots.set(el,root);root.render(<ScrollText text={text}/>);
+ }
+}
+mountScrollText();
+const cardTextObserver=new MutationObserver(mountScrollText);
+for(const grid of document.querySelectorAll('#garment-grid,#jewelry-grid'))cardTextObserver.observe(grid,{childList:true});

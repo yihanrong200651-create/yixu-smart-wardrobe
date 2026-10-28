@@ -1,1 +1,1 @@
-{"name":"wardrobe-atelier-frontend","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"react":"^19.0.0","react-dom":"^19.0.0"},"devDependencies":{"esbuild":"^0.25.0"}}
+{"name":"wardrobe-atelier-frontend","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"motion":"^12.43.0","react":"^19.0.0","react-dom":"^19.0.0"},"devDependencies":{"esbuild":"^0.25.0"}}
