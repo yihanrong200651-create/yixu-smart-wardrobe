@@ -404,3 +404,29 @@ dialog{position:fixed;background:#fff;border-color:#d7e3ed;box-shadow:0 24px 80p
 @media(max-width:1100px){aside{width:188px}main{margin-left:188px;padding:24px}.hero{grid-template-columns:1.2fr .8fr;gap:20px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){aside{position:static;width:auto;padding:18px;display:block}.brand{font-size:24px}nav{margin-top:16px}.sidefoot{display:none}main{margin:0;padding:18px}.hero{grid-template-columns:1fr;padding-top:24px}.hero h1{font-size:30px}.heroart{display:none}.tools{align-items:stretch}.search{width:100%;flex-wrap:wrap}.search input{min-width:110px}.stats{gap:16px}.art{height:150px}.info{padding:13px}.form,.chatbox{padding:20px}.tabs{gap:4px}}
 @media(prefers-reduced-motion:reduce){.heroart::before,.heroart::after{animation:none}}
+
+/* Motion: quiet ambient flow and immediate, accessible card feedback. */
+.wardrobe-flow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;contain:strict}
+.wardrobe-flow i{position:absolute;width:65vw;height:65vh;border-radius:50%;background:radial-gradient(ellipse,#cce8fc80,transparent 68%);animation:wardrobe-drift 22s ease-in-out infinite alternate;will-change:transform}
+.wardrobe-flow i:nth-child(1){left:12%;top:-25%}.wardrobe-flow i:nth-child(2){right:-25%;top:20%;background:radial-gradient(ellipse,#dce4ef90,transparent 68%);animation-duration:28s;animation-delay:-9s}.wardrobe-flow i:nth-child(3){left:20%;bottom:-38%;background:radial-gradient(ellipse,#e8d9b740,transparent 68%);animation-duration:32s;animation-delay:-18s}
+.wardrobe-spark-layer{position:fixed;inset:0;pointer-events:none;z-index:20}
+.card{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s;background:linear-gradient(140deg,#fff,#fafdff)}
+.card .art svg,.card .art img{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+@media(hover:hover) and (pointer:fine){.card:hover .art svg,.card:hover .art img{transform:translateY(-4px) scale(1.045)}.card:hover .detail-link{color:#315e7f}}
+.card:active{transform:translateY(1px) scale(.975);border-color:#9ebfd8;box-shadow:0 2px 8px #68839c20}.card:focus-visible{outline:2px solid #789db9;outline-offset:4px;box-shadow:0 0 0 6px #dfeef9}
+dialog[open]{animation:wardrobe-detail-in .3s cubic-bezier(.16,1,.3,1)}
+.page.active{animation:wardrobe-page-in .4s ease-out}.tabs button,nav button{transition:background .25s,color .25s,box-shadow .25s,transform .2s}.tabs button:active,nav button:active{transform:scale(.96)}
+@keyframes wardrobe-drift{from{transform:translate3d(-4%,0,0) scale(.95)}to{transform:translate3d(8%,10%,0) scale(1.12)}}
+@keyframes wardrobe-detail-in{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes wardrobe-page-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.motion-paused *,.motion-paused *::before,.motion-paused *::after{animation-play-state:paused!important}
+@media(max-width:650px){.wardrobe-flow i{width:110vw}.wardrobe-flow i:nth-child(3){display:none}}
+@media(prefers-reduced-motion:reduce){.wardrobe-flow i,.page.active,dialog[open]{animation:none!important;will-change:auto}.card,.card .art svg,.card .art img{transition:none!important}.card:hover,.card:active,.card:hover .art svg,.card:hover .art img{transform:none}.wardrobe-spark-layer{display:none}}
+
+/* Staggered entrances release transform afterward so hover/press remain responsive. */
+.card{animation:wardrobe-card-in .45s ease-out backwards}
+.card:nth-child(2){animation-delay:45ms}.card:nth-child(3){animation-delay:90ms}.card:nth-child(4){animation-delay:135ms}.card:nth-child(n+5){animation-delay:180ms}
+@keyframes wardrobe-card-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.btn:focus-visible,.tabs button:focus-visible,nav button:focus-visible{outline:2px solid #789db9;outline-offset:3px}
+.btn:active:not(:disabled){transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){.card{animation:none!important}.btn:active:not(:disabled){transform:none}}
