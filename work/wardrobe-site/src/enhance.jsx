@@ -63,7 +63,7 @@ import BlurText from './react-bits/BlurText';
 function ScrollText({text}){
  const [quiet,setQuiet]=useState(matchMedia('(prefers-reduced-motion: reduce)').matches);
  useEffect(()=>{const m=matchMedia('(prefers-reduced-motion: reduce)');const f=()=>setQuiet(m.matches);m.addEventListener('change',f);return()=>m.removeEventListener('change',f)},[]);
- return quiet?<span>{text}</span>:<BlurText text={text} animateBy="letters" delay={24} direction="bottom" threshold={0.25} rootMargin="0px 0px -20px 0px" stepDuration={0.24} animationFrom={{opacity:0,y:20,filter:'blur(3px)'}} animationTo={[{opacity:1,y:-4,filter:'blur(0px)'},{opacity:1,y:0,filter:'blur(0px)'}]} className="wardrobe-scroll-text"/>;
+ return quiet?<span>{text}</span>:<BlurText text={text} animateBy="letters" delay={6} direction="bottom" threshold={0.25} rootMargin="0px 0px -20px 0px" stepDuration={0.28} animationFrom={{opacity:0.65,y:4,filter:'blur(0px)'}} animationTo={[{opacity:1,y:0,filter:'blur(0px)'}]} className="wardrobe-scroll-text"/>;
 }
 const scrollRoots=new Map();
 function mountScrollText(){
