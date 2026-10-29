@@ -1,6 +1,6 @@
 # 衣序后端 · 可运行开发基础版
 
-这是新生成的后端源码，没有部署，没有改动原有Dify/n8n工作流，也没有把现有静态前端切换到此后端。
+本地开发版已接入网页登录、个人衣橱读取和站内 Dify 多轮聊天，尚未部署公网。Dify 工作流已改用个人衣橱输入，n8n 图片生成流程仍需单独接入服务。
 技术：Node.js 22+、Express 5、PostgreSQL、私有本地文件目录。对象存储当前为本地磁盘实现；尚未实现COS/S3适配器。
 
 ## 启动
@@ -20,7 +20,8 @@ npm start
 ```
 
 后端默认监听127.0.0.1:3000。GET /health检查数据库。
-前端必须通过HTTP运行，不能继续直接使用file://打开。FRONTEND_ORIGIN填写前端实际来源，如http://localhost:8787。
+启动后打开 http://127.0.0.1:3000/#stylist，在网页注册或登录后聊天。前后端由同一服务提供，FRONTEND_ORIGIN填写http://127.0.0.1:3000。file://仅用于离线预览。
+已有本机配置时不要覆盖 .env，也不需要再次启动 Docker；直接 npm start 即可。
 部署公网时使用HTTPS反向代理，并保持上传目录和数据库私有。TRUST_PROXY仅在可信反向代理后设为true。
 .env不要提交、发到聊天或写进前端。
 
@@ -29,7 +30,7 @@ POST /api/auth/register：{"email":"demo@example.com","password":"a-long-passwor
 POST /api/auth/login：相同字段。
 返回token、有效期和用户信息；后续请求Authorization: Bearer <token>。令牌只保存哈希到数据库，7天到期。
 POST /api/auth/logout撤销当前会话；GET /api/me获取用户身份。
-前端建议令牌保存在内存，刷新后重新登录；当前没有HttpOnly Cookie登录实现。
+前端令牌保存在内存，刷新后重新登录；当前没有HttpOnly Cookie登录实现。未登录时显示演示衣物，登录后只读取本人衣物。网页上传入库表单尚待接入，目前可通过API入库。
 
 ## 衣物、首饰和文件
 POST /api/assets?purpose=garment：直接发送图片二进制，Content-Type为image/jpeg、image/png或image/webp，最大8MB。人物照片用purpose=portrait。
@@ -57,7 +58,7 @@ POST /api/chat：{"message":"明天面试，推荐穿搭"}
 返回answer和本地conversation_id；下一轮传入该conversation_id。
 配置DIFY_API_KEY及DIFY_BASE_URL。
 
-重要：必须另建或改造Dify Chatflow：
+重新配置其他Dify应用时，Chatflow要求：
 1. Start定义paragraph输入变量wardrobe_json。
 2. LLM系统提示词读取{{#start节点ID.wardrobe_json#}}，作为唯一衣橱来源。
 3. 删除原演示衣橱HTTP查询节点，避免继续读取共享演示数据。

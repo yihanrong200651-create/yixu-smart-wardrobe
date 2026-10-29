@@ -458,3 +458,12 @@ dialog[open]{animation:wardrobe-detail-in .3s cubic-bezier(.16,1,.3,1)}
 .wardrobe-flow i{animation-duration:14s;background:radial-gradient(ellipse,#bedffba0,transparent 68%)}
 .wardrobe-flow i:nth-child(2){animation-duration:19s}.wardrobe-flow i:nth-child(3){animation-duration:23s}
 @media(prefers-reduced-motion:no-preference){.heroart>img.category-demo-image{animation:floaty 5s ease-in-out infinite}}
+
+/* In-page authenticated stylist */
+.chat-log{display:grid;gap:14px;max-height:440px;overflow:auto;margin:24px 0;scrollbar-color:#bad2e3 transparent}
+.chat-message{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px 20px;border:1px solid #d9e5ed;border-radius:18px;background:#ffffffd9;line-height:1.85}
+.chat-message.user{margin-left:10%;background:#e8f3fb;border-color:#c1d8e9}
+.chat-message.assistant{margin-right:6%;border-left:3px solid #c9b480}
+#chat-message{width:100%;box-sizing:border-box;resize:vertical;min-height:100px;padding:16px;border:1px solid #bbd0df;border-radius:14px;background:#ffffffd9;color:#36566e;font:inherit;margin:10px 0 16px}
+#connection-status,#chat-status,#account-status{font-size:13px;line-height:1.7}
+#chat-message:focus-visible,#account-form input:focus-visible{outline:2px solid #8bb7d5;outline-offset:3px}
