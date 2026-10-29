@@ -9,6 +9,8 @@ const a=await expect(call('POST','/api/auth/register',{email,password}),201);con
 await expect(call('POST','/api/auth/register',{email,password}),409);await expect(call('POST','/api/auth/login',{email,password:'incorrect'}),401);const login=await expect(call('POST','/api/auth/login',{email,password}),200);
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6XWsAAAAASUVORK5CYII=','base64');
 const asset=await expect(call('POST','/api/assets?purpose=garment',png,a.token,true),201);
+await expect(call('POST','/api/garment-analysis',{asset_id:asset.id},b.token),404);
+await expect(call('POST','/api/garment-analysis',{asset_id:asset.id},a.token),503);
 const read=await expect(call('GET','/api/assets/'+asset.id,undefined,a.token),200);assert.deepEqual(read,png);
 await expect(call('GET','/api/assets/'+asset.id,undefined,b.token),404);await expect(call('DELETE','/api/assets/'+asset.id,undefined,b.token),404);
 await expect(call('POST','/api/assets?purpose=garment',Buffer.from('<svg/>'),a.token,true),400);

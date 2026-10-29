@@ -30,7 +30,7 @@ POST /api/auth/register：{"email":"demo@example.com","password":"a-long-passwor
 POST /api/auth/login：相同字段。
 返回token、有效期和用户信息；后续请求Authorization: Bearer <token>。令牌只保存哈希到数据库，7天到期。
 POST /api/auth/logout撤销当前会话；GET /api/me获取用户身份。
-前端令牌保存在内存，刷新后重新登录；当前没有HttpOnly Cookie登录实现。未登录时显示演示衣物，登录后只读取本人衣物。网页上传入库表单尚待接入，目前可通过API入库。
+前端令牌保存在内存，刷新后重新登录；当前没有HttpOnly Cookie登录实现。未登录时显示演示衣物，登录后只读取本人衣物。网页已提供上传和确认入库表单，可使用原图手动入库；配置图片 API 后可识别并抠图。详见 [图片工作流](IMAGE-WORKFLOW.md)。
 
 ## 衣物、首饰和文件
 POST /api/assets?purpose=garment：直接发送图片二进制，Content-Type为image/jpeg、image/png或image/webp，最大8MB。人物照片用purpose=portrait。

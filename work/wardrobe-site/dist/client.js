@@ -6,8 +6,8 @@ window.wardrobeAPI=(()=>{
  async function request(route,options={}){
   if(location.protocol==='file:')throw new Error('请启动本地后端，再通过 http://127.0.0.1:3000 使用登录和聊天。');
   let r;try{r=await fetch(route,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{}),...options.headers},signal:AbortSignal.timeout(55000)});}catch{throw new Error('请求未完成，请检查后端连接；聊天超时请勿连续发送。')}
-  const data=r.status===204?null:await r.json();
-  if(!r.ok){if(r.status===401&&token){clear();}throw new Error(messages[data?.error]||'服务暂时不可用，请稍后再试。')}
+  const data=r.status===204?null:(r.ok&&options.responseType==='blob'?await r.blob():await r.json());
+  if(!r.ok){if(r.status===401&&token){clear();}throw Object.assign(new Error(messages[data?.error]||'服务暂时不可用，请稍后再试。'),{code:data?.error})}
   return data;
  }
  function controls(){ $('#chat-send').disabled=!token||busy||!configured;$('#chat-new').disabled=busy;$('#account-logout').disabled=busy; }

@@ -1,6 +1,7 @@
+import {analyzeGarment,analysisConfigured} from './garment-analysis.js';
 import express from 'express';
 import {randomUUID,randomBytes} from 'node:crypto';
-import {mkdir,writeFile,unlink} from 'node:fs/promises';
+import {mkdir,writeFile,unlink,readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {query,db} from './db.js';
 import {hashToken,passwordHash,passwordMatches,equalSecret,imageMime} from './security.js';
@@ -13,11 +14,11 @@ const counters=new Map();setInterval(()=>{const now=Date.now();for(const [k,v] o
 function limit(prefix,max){return (req,res,next)=>{const key=prefix+':'+(req.user?.id||req.ip);let row=counters.get(key);if(!row||row.until<Date.now()){row={n:0,until:Date.now()+60000};counters.set(key,row)}if(++row.n>max)return next(fail(429,'RATE_LIMITED'));next()}}
 app.use(limit('global',180));app.use(express.json({limit:'128kb'}));
 app.get('/health',async(req,res)=>{await query('SELECT 1');res.json({ok:true});});
-app.get('/api/status',async(req,res)=>{await query('SELECT 1');res.json({database:true,chatConfigured:!!process.env.DIFY_API_KEY});});
+app.get('/api/status',async(req,res)=>{await query('SELECT 1');res.json({database:true,chatConfigured:!!process.env.DIFY_API_KEY,imageAnalysisConfigured:analysisConfigured()});});
 // Serve only explicit public frontend assets, never the outputs directory or backend files.
 const frontendDir=path.resolve(import.meta.dirname,'../..');
 app.get('/',(req,res)=>res.sendFile('衣序-智能衣橱.html',{root:frontendDir}));
-for(const name of ['app.js','client.js','enhance.js','enhance.css','polish.css'])app.get('/'+name,(req,res)=>res.sendFile(name,{root:frontendDir}));
+for(const name of ['app.js','intake.js','client.js','enhance.js','enhance.css','polish.css'])app.get('/'+name,(req,res)=>res.sendFile(name,{root:frontendDir}));
 app.use('/assets/category-demo',express.static(path.join(frontendDir,'assets/category-demo'),{dotfiles:'deny',index:false}));
 async function authenticate(req,res,next){const token=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];if(!token)throw fail(401,'AUTH_REQUIRED');const [user]=await query('SELECT u.id,u.email FROM sessions s JOIN users u ON s.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()',[hashToken(token)]);if(!user)throw fail(401,'SESSION_EXPIRED');req.user=user;req.sessionHash=hashToken(token);next();}
 async function session(user){const token=randomBytes(32).toString('base64url');await query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '7 days')",[hashToken(token),user.id]);return {token,expires_in:604800,user:{id:user.id,email:user.email}};}
@@ -29,6 +30,23 @@ async function ownedAsset(assetId,userId){if(!assetId)return;const [row]=await q
 async function ownedIds(table,ids,userId){for(const id of ids){const [row]=await query(`SELECT id FROM ${table} WHERE id=$1 AND user_id=$2`,[v.id.parse(id),userId]);if(!row)throw fail(404,'REFERENCE_NOT_FOUND')}}
 // Raw binary body; never accept client-controlled filenames or paths.
 app.post('/api/assets',authenticate,limit('upload',12),express.raw({type:['image/jpeg','image/png','image/webp'],limit:'8mb'}),async(req,res)=>{const purpose=['garment','portrait','result'].includes(req.query.purpose)?req.query.purpose:null;if(!purpose)throw fail(400,'INVALID_PURPOSE');if(!Buffer.isBuffer(req.body)||!req.body.length)throw fail(400,'IMAGE_REQUIRED');const mime=imageMime(req.body);if(!mime||mime!==req.get('content-type')?.split(';')[0])throw fail(400,'IMAGE_TYPE_MISMATCH');const [usage]=await query('SELECT coalesce(sum(size_bytes),0) AS total FROM assets WHERE user_id=$1',[req.user.id]);if(Number(usage.total)+req.body.length>100*1024*1024)throw fail(413,'STORAGE_LIMIT');const id=randomUUID();const key=id+({ 'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp'}[mime]);await writeFile(path.join(uploadDir,key),req.body,{flag:'wx'});try{const [row]=await query('INSERT INTO assets(id,user_id,mime,size_bytes,storage_key,purpose) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,mime,size_bytes,purpose',[id,req.user.id,mime,req.body.length,key,purpose]);res.status(201).json(row)}catch(e){await unlink(path.join(uploadDir,key));throw e}});
+// Produces a reviewable suggestion only; POST /api/garments remains the explicit confirmation.
+const analyzing=new Set();
+app.post('/api/garment-analysis',authenticate,limit('analysis',3),async(req,res)=>{
+ const assetId=v.id.parse(req.body?.asset_id);const asset=await ownedAsset(assetId,req.user.id);
+ if(asset.purpose!=='garment')throw fail(400,'GARMENT_IMAGE_REQUIRED');
+ if(!analysisConfigured())throw fail(503,'IMAGE_API_NOT_CONFIGURED');
+ if(analyzing.has(req.user.id))throw fail(409,'ANALYSIS_IN_PROGRESS');
+ analyzing.add(req.user.id);
+ try{
+ const [usage]=await query('SELECT coalesce(sum(size_bytes),0) AS total FROM assets WHERE user_id=$1',[req.user.id]);
+ if(Number(usage.total)+8*1024*1024>100*1024*1024)throw fail(413,'STORAGE_LIMIT');
+ const {item,cutout}=await analyzeGarment(await readFile(path.join(uploadDir,asset.storage_key)),asset.mime);
+ const id=randomUUID(),key=id+'.png';await writeFile(path.join(uploadDir,key),cutout,{flag:'wx'});
+ try{await query('INSERT INTO assets(id,user_id,mime,size_bytes,storage_key,purpose) VALUES($1,$2,$3,$4,$5,$6)',[id,req.user.id,'image/png',cutout.length,key,'garment']);}catch(e){await unlink(path.join(uploadDir,key));throw e}
+ res.json({asset_id:id,source_asset_id:assetId,suggestion:{name:item.name,category:item.category,tags:item.style?[item.style]:[],attributes:{color:item.color,pattern:item.pattern}},notes:item.notes,requires_confirmation:true});
+ }finally{analyzing.delete(req.user.id)}
+});
 app.get('/api/assets/:id',authenticate,async(req,res)=>{const row=await ownedAsset(req.params.id,req.user.id);res.type(row.mime);res.set('Content-Disposition','inline');res.sendFile(row.storage_key,{root:uploadDir});});
 app.delete('/api/assets/:id',authenticate,async(req,res)=>{const row=await ownedAsset(req.params.id,req.user.id);const [used]=await query('SELECT EXISTS(SELECT 1 FROM garments WHERE asset_id=$1) OR EXISTS(SELECT 1 FROM avatar_versions WHERE $1=ANY(reference_asset_ids)) OR EXISTS(SELECT 1 FROM generation_tasks WHERE $1=ANY(output_asset_ids) OR input::text LIKE $2) AS used',[row.id,'%'+row.id+'%']);if(used.used)throw fail(409,'ASSET_IN_USE');await unlink(path.join(uploadDir,row.storage_key)).catch(e=>{if(e.code!=='ENOENT')throw e});await query('DELETE FROM assets WHERE id=$1 AND user_id=$2',[row.id,req.user.id]);res.sendStatus(204);});
 app.get('/api/garments',authenticate,async(req,res)=>{const category=typeof req.query.category==='string'?req.query.category:null;const q=typeof req.query.q==='string'?req.query.q.slice(0,100):'';const rows=await query('SELECT * FROM garments WHERE user_id=$1 AND ($2::text IS NULL OR category=$2) AND name ILIKE $3 ORDER BY created_at DESC LIMIT 200',[req.user.id,category,'%'+q+'%']);res.json({items:rows});});

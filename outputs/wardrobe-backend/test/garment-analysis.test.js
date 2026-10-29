@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {analyzeGarment,limitedBody} from '../src/garment-analysis.js';
+const env={VISION_BASE_URL:'https://vision.example.test/v1',VISION_API_KEY:'test',VISION_MODEL:'test',REMOVE_BG_API_KEY:'test'};
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6XWsAAAAASUVORK5CYII=','base64');
+const item={single_item:true,person_present:false,name:'蓝衬衫',category:'top',color:'蓝色',pattern:'纯色',style:'通勤',notes:''};
+const vision=i=>new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(i)}}]}));
+test('missing credentials fail before transmitting any image',async()=>{await assert.rejects(analyzeGarment(png,'image/png',{env:{},fetchImpl:()=>{throw Error('unexpected call')}}),{code:'IMAGE_API_NOT_CONFIGURED'})});
+test('recognition plus cutout returns a suggestion and image',async()=>{let calls=0;const result=await analyzeGarment(png,'image/png',{env,fetchImpl:async(url,options)=>{calls++;if(calls===1){assert.equal(url,'https://vision.example.test/v1/chat/completions');const body=JSON.parse(options.body);assert.match(body.messages[1].content[1].image_url.url,/^data:image\/png;base64,/);return vision(item)}assert.equal(options.body.get('format'),'png');return new Response(png)}});assert.equal(calls,2);assert.equal(result.item.name,item.name);assert.deepEqual(result.cutout,png)});
+test('person or multiple garments stops before paid cutout',async()=>{for(const i of [{...item,person_present:true},{...item,single_item:false}]){let calls=0;await assert.rejects(analyzeGarment(png,'image/png',{env,fetchImpl:async()=>{calls++;return vision(i)}}),{code:'SINGLE_GARMENT_REQUIRED'});assert.equal(calls,1)}});
+test('malformed model output and failed provider do not become successful drafts',async()=>{await assert.rejects(analyzeGarment(png,'image/png',{env,fetchImpl:async()=>vision({...item,category:'invalid'})}),{code:'VISION_INVALID_RESPONSE'});let calls=0;await assert.rejects(analyzeGarment(png,'image/png',{env,fetchImpl:async()=>++calls===1?vision(item):new Response('quota',{status:402})}),{code:'CUTOUT_REQUEST_FAILED'})});
+test('response body size is bounded',async()=>{await assert.rejects(limitedBody(new Response(new Uint8Array(20)),10),{code:'IMAGE_PROVIDER_TOO_LARGE'})});

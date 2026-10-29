@@ -16,7 +16,7 @@ for i in ['garment-grid','jewelry-grid','view-photo','view-draft','detail','sear
 for f in c.assets:
  if f.startswith('http://') or f.startswith('https://'): continue
  assert (out/f).is_file(),f
-for f in ['app.js','client.js','enhance.js','enhance.css','polish.css']:
+for f in ['app.js','client.js','intake.js','enhance.js','enhance.css','polish.css']:
  assert (out/f).read_bytes()==(dist/f).read_bytes()
 print('PASS: unique IDs, retained feature hooks, local assets, synchronized copies')
 
