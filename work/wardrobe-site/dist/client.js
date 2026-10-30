@@ -5,7 +5,7 @@ window.wardrobeAPI=(()=>{
  const messages={DIFY_NOT_CONFIGURED:'后端尚未配置 Dify API Key。',INVALID_LOGIN:'邮箱或密码不正确。',EMAIL_EXISTS:'此邮箱已注册，请登录。',AUTH_REQUIRED:'请先登录。',SESSION_EXPIRED:'登录已过期，请重新登录。',VALIDATION_ERROR:'请检查输入；注册密码至少 12 位。',RATE_LIMITED:'操作过于频繁，请稍后再试。',PROVIDER_REQUEST_FAILED:'Dify 请求失败，请检查后端应用配置。',PROVIDER_INVALID_RESPONSE:'Dify 返回格式不正确。',CONVERSATION_NOT_FOUND:'会话不存在，请开始新对话。'};
  async function request(route,options={}){
   if(location.protocol==='file:')throw new Error('请启动本地后端，再通过 http://127.0.0.1:3000 使用登录和聊天。');
-  let r;try{r=await fetch(route,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{}),...options.headers},signal:AbortSignal.timeout(55000)});}catch{throw new Error('请求未完成，请检查后端连接；聊天超时请勿连续发送。')}
+  let r;try{r=await fetch(route,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{}),...options.headers},signal:AbortSignal.timeout(options.timeout||55000)});}catch{throw new Error('请求未完成，请检查后端连接；聊天超时请勿连续发送。')}
   const data=r.status===204?null:(r.ok&&options.responseType==='blob'?await r.blob():await r.json());
   if(!r.ok){if(r.status===401&&token){clear();}throw Object.assign(new Error(messages[data?.error]||'服务暂时不可用，请稍后再试。'),{code:data?.error})}
   return data;

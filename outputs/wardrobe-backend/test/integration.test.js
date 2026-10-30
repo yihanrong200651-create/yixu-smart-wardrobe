@@ -16,12 +16,13 @@ await expect(call('GET','/api/assets/'+asset.id,undefined,b.token),404);await ex
 await expect(call('POST','/api/assets?purpose=garment',Buffer.from('<svg/>'),a.token,true),400);
 const garment=await expect(call('POST','/api/garments',{name:'测试白衬衫',category:'top',tags:['面试'],attributes:{color:'白色'},asset_id:asset.id},a.token),201);
 await expect(call('POST','/api/garments',{name:'越权引用',category:'top',asset_id:asset.id},b.token),404);
+await expect(call('POST','/api/garments',{name:'越权AI图',category:'top',attributes:{ai_asset_id:asset.id}},b.token),404);
 const jewelry=await expect(call('POST','/api/garments',{name:'测试项链',category:'necklace'},a.token),201);
 const list=await expect(call('GET','/api/garments',undefined,a.token),200);assert.equal(list.items.length,2);
 const others=await expect(call('GET','/api/garments',undefined,b.token),200);assert.equal(others.items.length,0);
 const filtered=await expect(call('GET','/api/garments?category=necklace',undefined,a.token),200);assert.equal(filtered.items[0].id,jewelry.id);
 await expect(call('PATCH','/api/garments/'+garment.id,{name:'黑衬衫'},b.token),404);await expect(call('DELETE','/api/garments/'+garment.id,undefined,b.token),404);
-const edited=await expect(call('PATCH','/api/garments/'+garment.id,{name:'已修改白衬衫'},a.token),200);assert.equal(edited.name,'已修改白衬衫');
+const edited=await expect(call('PATCH','/api/garments/'+garment.id,{name:'已修改白衬衫',attributes:{source_asset_id:asset.id,ai_asset_id:asset.id}},a.token),200);assert.equal(edited.name,'已修改白衬衫');
 await expect(call('DELETE','/api/assets/'+asset.id,undefined,a.token),409);
 const avatar=await expect(call('POST','/api/avatars',{name:'测试形象'},a.token),201);
 const version=await expect(call('POST','/api/avatars/'+avatar.id+'/versions',{parameters:{height_cm:170,waist_cm:72,face_shape:'椭圆',hair_color:'黑色'},reference_asset_ids:[]},a.token),201);assert.equal(version.parameters.height_cm,170);

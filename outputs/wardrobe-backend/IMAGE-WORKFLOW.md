@@ -36,3 +36,12 @@ POST /api/garments 明确确认后入库；识别接口不会自动新增衣物�
 3. 配置后使用单件照片，确认图片、类别、颜色正确，手动修改后入库。
 4. 刷新衣橱出现真实图片，未点确认时不出现新衣物。
 5. 多件或人物照片返回提示，不进入抠图步骤。
+
+
+## Dify前后端连接（新增）
+配置独立的 DIFY_IMAGE_WORKFLOW_KEY 后，/api/garment-analysis 优先走 Dify 图片 Workflow；未配置时仍支持原来的直连识别+抠图。DIFY_IMAGE_BASE_URL 默认为 https://api.dify.ai/v1，不复用聊天应用密钥。
+后端主动上传文件并运行 /workflows/run，网页无需访问云端凭据。结果需满足仓库DSL的 outputs：status=awaiting_user_confirmation、features_json、cutout_files[0].url、ai_files[0].url。
+工作流必须先在Dify导入、配置、发布。当前仅完成适配代码与模拟测试，未验证真实云端运行。
+输出图片仅下载同源HTTPS地址，或管理员在 DIFY_IMAGE_FILE_ORIGINS 中设置的逗号分隔精确HTTPS来源；默认拒绝其他域名、重定向和URL内凭据。不要在此配置用户提供的任意地址。下载不携带Dify API密钥。
+接口总时限150秒，网页等待180秒；超时先检查Dify执行记录，不自动重试收费流程。后续高耗时任务应改为持久化异步队列。
+网页分别预览抠图与AI图片；确认时主图使用抠图，attributes.source_asset_id/ai_asset_id保留关联并校验图片归属。原图保存在本地资产中，AI图带明确标注。详情可查看AI图。

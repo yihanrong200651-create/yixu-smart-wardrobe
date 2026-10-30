@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {runImageWorkflow,resultUrl} from '../src/dify-images.js';
+const env={DIFY_IMAGE_WORKFLOW_KEY:'test-only',DIFY_IMAGE_BASE_URL:'https://api.dify.ai/v1'};
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6XWsAAAAASUVORK5CYII=','base64');
+const fields={name:'白衬衫',category:'top',color:'白色',pattern:'纯色',sleeve:'长袖',neckline:'翻领',style:'通勤',notes:''};
+const out={status:'awaiting_user_confirmation',features_json:JSON.stringify(fields),cutout_files:[{url:'https://api.dify.ai/files/cut.png?signature=example'}],ai_files:[{url:'https://api.dify.ai/files/ai.png?signature=example'}]};
+const response=o=>new Response(JSON.stringify(o));
+function mock(outputs=out,status='succeeded'){let calls=0;return async(url,options)=>{calls++;if(calls===1){assert.equal(url,'https://api.dify.ai/v1/files/upload');assert.equal(options.body.get('user'),'user-a');return response({id:'uploaded-id'})}if(calls===2){const b=JSON.parse(options.body);assert.equal(b.user,'user-a');assert.equal(b.inputs.garment_photo.upload_file_id,'uploaded-id');return response({data:{status,outputs}})}assert.equal(options.headers,undefined);assert.equal(options.redirect,'error');return new Response(png)}}
+test('Dify upload, workflow, two private downloads preserve identity and omit download credentials',async()=>{const r=await runImageWorkflow(png,'image/png','user-a',{env,fetchImpl:mock()});assert.equal(r.item.name,'白衬衫');assert.deepEqual(r.cutout.bytes,png);assert.deepEqual(r.ai.bytes,png)});
+test('missing key performs no requests',async()=>{await assert.rejects(runImageWorkflow(png,'image/png','user-a',{env:{},fetchImpl:()=>{throw Error('unexpected')}}),{code:'DIFY_IMAGE_NOT_CONFIGURED'})});
+test('failed workflow and missing images are not successful results',async()=>{await assert.rejects(runImageWorkflow(png,'image/png','user-a',{env,fetchImpl:mock(out,'failed')}),{code:'DIFY_IMAGE_WORKFLOW_FAILED'});await assert.rejects(runImageWorkflow(png,'image/png','user-a',{env,fetchImpl:mock({...out,ai_files:[]})}),{code:'DIFY_IMAGE_MISSING_FILE'})});
+test('unapproved output hosts, credentials, and plaintext URL are rejected',()=>{for(const url of ['http://127.0.0.1/a','https://evil.test/a','https://user:pass@api.dify.ai/a','https://api.dify.ai.evil.test/a'])assert.throws(()=>resultUrl(url,env.DIFY_IMAGE_BASE_URL,env));assert.equal(resultUrl('/files/a',env.DIFY_IMAGE_BASE_URL,env),'https://api.dify.ai/files/a')});

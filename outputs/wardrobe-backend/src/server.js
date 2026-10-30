@@ -1,3 +1,4 @@
+import {runImageWorkflow,imageWorkflowConfigured} from './dify-images.js';
 import {analyzeGarment,analysisConfigured} from './garment-analysis.js';
 import express from 'express';
 import {randomUUID,randomBytes} from 'node:crypto';
@@ -14,7 +15,7 @@ const counters=new Map();setInterval(()=>{const now=Date.now();for(const [k,v] o
 function limit(prefix,max){return (req,res,next)=>{const key=prefix+':'+(req.user?.id||req.ip);let row=counters.get(key);if(!row||row.until<Date.now()){row={n:0,until:Date.now()+60000};counters.set(key,row)}if(++row.n>max)return next(fail(429,'RATE_LIMITED'));next()}}
 app.use(limit('global',180));app.use(express.json({limit:'128kb'}));
 app.get('/health',async(req,res)=>{await query('SELECT 1');res.json({ok:true});});
-app.get('/api/status',async(req,res)=>{await query('SELECT 1');res.json({database:true,chatConfigured:!!process.env.DIFY_API_KEY,imageAnalysisConfigured:analysisConfigured()});});
+app.get('/api/status',async(req,res)=>{await query('SELECT 1');res.json({database:true,chatConfigured:!!process.env.DIFY_API_KEY,imageAnalysisConfigured:imageWorkflowConfigured()||analysisConfigured(),imageWorkflowConfigured:imageWorkflowConfigured()});});
 // Serve only explicit public frontend assets, never the outputs directory or backend files.
 const frontendDir=path.resolve(import.meta.dirname,'../..');
 app.get('/',(req,res)=>res.sendFile('衣序-智能衣橱.html',{root:frontendDir}));
@@ -35,23 +36,27 @@ const analyzing=new Set();
 app.post('/api/garment-analysis',authenticate,limit('analysis',3),async(req,res)=>{
  const assetId=v.id.parse(req.body?.asset_id);const asset=await ownedAsset(assetId,req.user.id);
  if(asset.purpose!=='garment')throw fail(400,'GARMENT_IMAGE_REQUIRED');
- if(!analysisConfigured())throw fail(503,'IMAGE_API_NOT_CONFIGURED');
+ if(!imageWorkflowConfigured()&&!analysisConfigured())throw fail(503,'IMAGE_API_NOT_CONFIGURED');
  if(analyzing.has(req.user.id))throw fail(409,'ANALYSIS_IN_PROGRESS');
  analyzing.add(req.user.id);
  try{
  const [usage]=await query('SELECT coalesce(sum(size_bytes),0) AS total FROM assets WHERE user_id=$1',[req.user.id]);
- if(Number(usage.total)+8*1024*1024>100*1024*1024)throw fail(413,'STORAGE_LIMIT');
- const {item,cutout}=await analyzeGarment(await readFile(path.join(uploadDir,asset.storage_key)),asset.mime);
- const id=randomUUID(),key=id+'.png';await writeFile(path.join(uploadDir,key),cutout,{flag:'wx'});
- try{await query('INSERT INTO assets(id,user_id,mime,size_bytes,storage_key,purpose) VALUES($1,$2,$3,$4,$5,$6)',[id,req.user.id,'image/png',cutout.length,key,'garment']);}catch(e){await unlink(path.join(uploadDir,key));throw e}
- res.json({asset_id:id,source_asset_id:assetId,suggestion:{name:item.name,category:item.category,tags:item.style?[item.style]:[],attributes:{color:item.color,pattern:item.pattern}},notes:item.notes,requires_confirmation:true});
+ if(Number(usage.total)+16*1024*1024>100*1024*1024)throw fail(413,'STORAGE_LIMIT');
+ const bytes=await readFile(path.join(uploadDir,asset.storage_key));
+ let item,images;
+ if(imageWorkflowConfigured()){const d=await runImageWorkflow(bytes,asset.mime,req.user.id);item=d.item;images=[d.cutout,d.ai]}
+ else{const d=await analyzeGarment(bytes,asset.mime);item=d.item;images=[{bytes:d.cutout,mime:'image/png'}]}
+ const client=await db.connect(),written=[],ids=[];
+ try{await client.query('BEGIN');for(const image of images){const id=randomUUID(),key=id+({'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp'}[image.mime]);await writeFile(path.join(uploadDir,key),image.bytes,{flag:'wx'});written.push(key);await client.query('INSERT INTO assets(id,user_id,mime,size_bytes,storage_key,purpose) VALUES($1,$2,$3,$4,$5,$6)',[id,req.user.id,image.mime,image.bytes.length,key,'garment']);ids.push(id)}await client.query('COMMIT')}
+ catch(e){await client.query('ROLLBACK');for(const key of written)await unlink(path.join(uploadDir,key)).catch(()=>{});throw e}finally{client.release()}
+ res.json({asset_id:ids[0],ai_asset_id:ids[1]||null,source_asset_id:assetId,suggestion:{name:item.name,category:item.category,tags:item.style?[item.style]:[],attributes:{color:item.color,pattern:item.pattern,sleeve:item.sleeve||'',neckline:item.neckline||''}},notes:item.notes,requires_confirmation:true});
  }finally{analyzing.delete(req.user.id)}
 });
 app.get('/api/assets/:id',authenticate,async(req,res)=>{const row=await ownedAsset(req.params.id,req.user.id);res.type(row.mime);res.set('Content-Disposition','inline');res.sendFile(row.storage_key,{root:uploadDir});});
-app.delete('/api/assets/:id',authenticate,async(req,res)=>{const row=await ownedAsset(req.params.id,req.user.id);const [used]=await query('SELECT EXISTS(SELECT 1 FROM garments WHERE asset_id=$1) OR EXISTS(SELECT 1 FROM avatar_versions WHERE $1=ANY(reference_asset_ids)) OR EXISTS(SELECT 1 FROM generation_tasks WHERE $1=ANY(output_asset_ids) OR input::text LIKE $2) AS used',[row.id,'%'+row.id+'%']);if(used.used)throw fail(409,'ASSET_IN_USE');await unlink(path.join(uploadDir,row.storage_key)).catch(e=>{if(e.code!=='ENOENT')throw e});await query('DELETE FROM assets WHERE id=$1 AND user_id=$2',[row.id,req.user.id]);res.sendStatus(204);});
+app.delete('/api/assets/:id',authenticate,async(req,res)=>{const row=await ownedAsset(req.params.id,req.user.id);const [used]=await query("SELECT EXISTS(SELECT 1 FROM garments WHERE asset_id=$1 OR attributes->>'source_asset_id'=$1::text OR attributes->>'ai_asset_id'=$1::text) OR EXISTS(SELECT 1 FROM avatar_versions WHERE $1=ANY(reference_asset_ids)) OR EXISTS(SELECT 1 FROM generation_tasks WHERE $1=ANY(output_asset_ids) OR input::text LIKE $2) AS used",[row.id,'%'+row.id+'%']);if(used.used)throw fail(409,'ASSET_IN_USE');await unlink(path.join(uploadDir,row.storage_key)).catch(e=>{if(e.code!=='ENOENT')throw e});await query('DELETE FROM assets WHERE id=$1 AND user_id=$2',[row.id,req.user.id]);res.sendStatus(204);});
 app.get('/api/garments',authenticate,async(req,res)=>{const category=typeof req.query.category==='string'?req.query.category:null;const q=typeof req.query.q==='string'?req.query.q.slice(0,100):'';const rows=await query('SELECT * FROM garments WHERE user_id=$1 AND ($2::text IS NULL OR category=$2) AND name ILIKE $3 ORDER BY created_at DESC LIMIT 200',[req.user.id,category,'%'+q+'%']);res.json({items:rows});});
-app.post('/api/garments',authenticate,async(req,res)=>{const g=v.garment.parse(req.body);await ownedAsset(g.asset_id,req.user.id);const [row]=await query('INSERT INTO garments(id,user_id,name,category,tags,attributes,asset_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[randomUUID(),req.user.id,g.name,g.category,JSON.stringify(g.tags),JSON.stringify(g.attributes),g.asset_id||null]);res.status(201).json(row);});
-app.patch('/api/garments/:id',authenticate,async(req,res)=>{const id=v.id.parse(req.params.id);const [existing]=await query('SELECT * FROM garments WHERE id=$1 AND user_id=$2',[id,req.user.id]);if(!existing)throw fail(404,'GARMENT_NOT_FOUND');const delta=v.garment.partial().parse(req.body);const g=v.garment.parse({...Object.fromEntries(['name','category','tags','attributes','asset_id'].map(k=>[k,existing[k]])),...delta});await ownedAsset(g.asset_id,req.user.id);const [row]=await query('UPDATE garments SET name=$3,category=$4,tags=$5,attributes=$6,asset_id=$7 WHERE id=$1 AND user_id=$2 RETURNING *',[id,req.user.id,g.name,g.category,JSON.stringify(g.tags),JSON.stringify(g.attributes),g.asset_id||null]);res.json(row);});
+app.post('/api/garments',authenticate,async(req,res)=>{const g=v.garment.parse(req.body);await ownedAsset(g.asset_id,req.user.id);for(const k of ['source_asset_id','ai_asset_id'])if(g.attributes[k])await ownedAsset(g.attributes[k],req.user.id);const [row]=await query('INSERT INTO garments(id,user_id,name,category,tags,attributes,asset_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[randomUUID(),req.user.id,g.name,g.category,JSON.stringify(g.tags),JSON.stringify(g.attributes),g.asset_id||null]);res.status(201).json(row);});
+app.patch('/api/garments/:id',authenticate,async(req,res)=>{const id=v.id.parse(req.params.id);const [existing]=await query('SELECT * FROM garments WHERE id=$1 AND user_id=$2',[id,req.user.id]);if(!existing)throw fail(404,'GARMENT_NOT_FOUND');const delta=v.garment.partial().parse(req.body);const g=v.garment.parse({...Object.fromEntries(['name','category','tags','attributes','asset_id'].map(k=>[k,existing[k]])),...delta});await ownedAsset(g.asset_id,req.user.id);for(const k of ['source_asset_id','ai_asset_id'])if(g.attributes[k])await ownedAsset(g.attributes[k],req.user.id);const [row]=await query('UPDATE garments SET name=$3,category=$4,tags=$5,attributes=$6,asset_id=$7 WHERE id=$1 AND user_id=$2 RETURNING *',[id,req.user.id,g.name,g.category,JSON.stringify(g.tags),JSON.stringify(g.attributes),g.asset_id||null]);res.json(row);});
 app.delete('/api/garments/:id',authenticate,async(req,res)=>{const rows=await query('DELETE FROM garments WHERE id=$1 AND user_id=$2 RETURNING id',[v.id.parse(req.params.id),req.user.id]);if(!rows.length)throw fail(404,'GARMENT_NOT_FOUND');res.sendStatus(204);});
 app.get('/api/avatars',authenticate,async(req,res)=>res.json({items:await query('SELECT * FROM avatars WHERE user_id=$1 ORDER BY created_at DESC',[req.user.id])}));
 app.post('/api/avatars',authenticate,async(req,res)=>{const a=v.avatar.parse(req.body);const [row]=await query('INSERT INTO avatars(id,user_id,name) VALUES($1,$2,$3) RETURNING *',[randomUUID(),req.user.id,a.name]);res.status(201).json(row);});
