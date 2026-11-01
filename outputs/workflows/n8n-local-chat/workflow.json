@@ -1,0 +1,154 @@
+{
+  "id": "wardrobeLocalChatV1",
+  "name": "衣序_正式穿搭对话_本地编排",
+  "active": false,
+  "nodes": [
+    {
+      "id": "hook",
+      "name": "后端穿搭请求",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "wardrobe-local-chat-v1",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wardrobe-chat-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "wardrobeLocalChatAuth",
+          "name": "衣序后端到本地n8n"
+        }
+      }
+    },
+    {
+      "id": "validate",
+      "name": "校验请求与会话",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b=$json.body;if(!b||typeof b.user!=='string'||!b.user||typeof b.query!=='string'||!b.query.trim()||typeof b.inputs?.wardrobe_json!=='string'||typeof b.conversation_id!=='string')throw new Error('INVALID_CHAT_INPUT');const wardrobe=JSON.parse(b.inputs.wardrobe_json);if(!Array.isArray(wardrobe)||wardrobe.length>200)throw new Error('INVALID_WARDROBE');return [{json:{inputs:{wardrobe_json:JSON.stringify(wardrobe)},query:b.query,user:b.user,conversation_id:b.conversation_id,response_mode:'blocking'}}];"
+      }
+    },
+    {
+      "id": "dify",
+      "name": "调用Dify造型师",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.dify.ai/v1/chat-messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 40000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "wardrobeDifyChatAuth",
+          "name": "衣序Dify穿搭应用"
+        }
+      }
+    },
+    {
+      "id": "result",
+      "name": "校验模型返回",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if(typeof $json.answer!=='string'||!$json.answer.trim()||typeof $json.conversation_id!=='string'||!$json.conversation_id)throw new Error('INVALID_DIFY_RESPONSE');return [{json:{answer:$json.answer,conversation_id:$json.conversation_id}}];"
+      }
+    },
+    {
+      "id": "reply",
+      "name": "返回网站后端",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "后端穿搭请求": {
+      "main": [
+        [
+          {
+            "node": "校验请求与会话",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "校验请求与会话": {
+      "main": [
+        [
+          {
+            "node": "调用Dify造型师",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "调用Dify造型师": {
+      "main": [
+        [
+          {
+            "node": "校验模型返回",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "校验模型返回": {
+      "main": [
+        [
+          {
+            "node": "返回网站后端",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 50
+  }
+}
