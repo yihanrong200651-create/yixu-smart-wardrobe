@@ -10,3 +10,13 @@ test('page navigation, hash links, categories, search and refresh stay interacti
  ctx.location.hash='#invalid';handlers.hashchange();assert.ok(pages[0].classes.has('active'));
  filters[2].onclick();assert.equal(ctx.filter,'skirt');assert.ok(filters[2].classes.has('selected'));search.oninput();syncButton.onclick();assert.equal(renders,2);assert.equal(syncs,1);
 });
+
+test('complete app initializes artwork and binds navigation without startup exceptions',async()=>{
+ const nodes=new Map();function element(){return {value:'',dataset:{},children:[],classList:{toggle(){},add(){},remove(){}},setAttribute(){},removeAttribute(){},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},insertAdjacentHTML(){},showModal(){this.open=true},close(){this.open=false}}}
+ const get=s=>{if(!nodes.has(s))nodes.set(s,element());return nodes.get(s)};
+ const nav=['wardrobe','jewelry','avatar','stylist'].map(page=>Object.assign(element(),{dataset:{page}}));
+ const document={querySelector:get,querySelectorAll:s=>s==='nav button'?nav:[],createElement:element,addEventListener(){}};
+ const src=await readFile(new URL('../../../work/wardrobe-site/dist/app.js',import.meta.url),'utf8');
+ vm.runInNewContext(src,{document,window:{addEventListener(){},scrollTo(){}},location:{hash:'#wardrobe'},localStorage:{getItem(){return null}},URL,setTimeout});
+ assert.equal(get('#hero-art').children.length,1);assert.equal(get('#garment-grid').children.length,8);assert.equal(typeof nav[1].onclick,'function');
+});
