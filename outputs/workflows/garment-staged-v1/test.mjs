@@ -11,7 +11,13 @@ for(const w of [a,b]){
  for(const n of w.nodes.filter(n=>n.type.endsWith('.code')))new vm.Script('(async function(){'+n.parameters.jsCode+'})');
  assert.equal(w.nodes[0].parameters.authentication,'headerAuth');
 }
-assert.throws(()=>run(a,'识别配置_接入后开启',{}),/CONFIGURE_DIFY/);
+assert.throws(()=>run(a,'识别配置_接入后开启',{}),/CONFIGURE_DIRECT_VISION/);
+assert.ok(!JSON.stringify(a).includes('api.dify.ai'));
+const config=a.nodes.find(n=>n.name==='识别配置_接入后开启').parameters.jsCode.replace('RUN_ENABLED=false','RUN_ENABLED=true').replace('https://vision-provider.invalid/v1','https://vision.example/v1/').replace('REPLACE_WITH_VISION_MODEL','vision-test');
+const requestBuilt=vm.runInNewContext('(function(){'+config+'})()',{$input:{first:()=>({json:{image_url:'https://assets.example/photo.png',endpoint:'https://untrusted.example'}})}})[0].json;
+assert.equal(requestBuilt.endpoint,'https://vision.example/v1/chat/completions');
+assert.equal(requestBuilt.request.messages[1].content[1].image_url.url,'https://assets.example/photo.png');
+assert.equal(requestBuilt.request.model,'vision-test');
 assert.throws(()=>run(b,'抠图配置_接入后开启',{}),/CONFIGURE_BACKEND/);
 assert.throws(()=>run(b,'校验明确选择',{body:{mode:'auto'}}),/EXPLICIT_MODE/);
 const request={user_id:'u',garment_id:'g',job_id:'j',mode:'basic'};
@@ -20,9 +26,12 @@ for(const delta of [{confirmed:false},{job_claimed:false},{user_id:'other'}])ass
 assert.equal(run(b,'验证已入库及任务归属',context,request)[0].json.mode,'basic');
 assert.throws(()=>run(b,'验证已入库及任务归属',{...context,mode:'advanced'},{...request,mode:'advanced'}),/TARGET_GARMENT/);
 const features={name:'白衬衫',category:'top',color:'白色',pattern:null,material:null,style:null,season:null,uncertain_fields:['material']};
-const result=run(a,'只返回属性草稿_不入库不抠图',{data:{status:'succeeded',outputs:{features_json:JSON.stringify(features)}}},{source_asset_id:'asset'});
+const completion={choices:[{finish_reason:'stop',message:{content:JSON.stringify(features)}}]};
+const result=run(a,'只返回属性草稿_不入库不抠图',completion,{source_asset_id:'asset'});
 assert.equal(result[0].json.saved,false);assert.equal(result[0].json.cutout_started,false);
 assert.throws(()=>run(a,'只返回属性草稿_不入库不抠图',{data:{status:'failed'}}),/RECOGNITION_FAILED/);
+for(const reason of ['length','content_filter'])assert.throws(()=>run(a,'只返回属性草稿_不入库不抠图',{choices:[{...completion.choices[0],finish_reason:reason}]}),/RECOGNITION_FAILED/);
+assert.throws(()=>run(a,'只返回属性草稿_不入库不抠图',{choices:[{finish_reason:'stop',message:{content:'not JSON'}}]}),/INVALID_FEATURES/);
 assert.equal(b.connections['用户选择基础或精细'].main[0][0].node,'API③_基础抠图_removebg');
 assert.equal(b.connections['用户选择基础或精细'].main[1][0].node,'API④_精细提取_需适配服务协议');
 console.log('PASS: graph, syntax, authentication, disabled gates, confirmation/ownership, explicit branches and recognition draft checks');
