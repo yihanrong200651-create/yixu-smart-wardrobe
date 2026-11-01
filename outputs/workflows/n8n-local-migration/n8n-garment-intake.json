@@ -1,0 +1,131 @@
+{
+  "name": "AI衣橱_MVP_属性入库测试",
+  "nodes": [
+    {
+      "id": "m",
+      "name": "手动测试",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "sample",
+      "name": "演示衣物输入",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{garment_id:'DEMO-J01',name:'演示灰西装外套',category:'outerwear',color:'灰色',style:'正式',season:'春秋',image_url:'',status:'demo'}}];"
+      }
+    },
+    {
+      "id": "validate",
+      "name": "校验衣物属性",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map(x=>{const g=x.json; if(!/^DEMO-[A-Z0-9_-]{1,40}$/.test(g.garment_id||'')) throw new Error('此流程仅支持演示数据，真实衣物需配置鉴权与私有存储'); if(!g.name||!['top','bottom','dress','outerwear','shoes','bag','accessory'].includes(g.category)) throw new Error('名称和有效类别必填'); return {json:{garment_id:g.garment_id,name:String(g.name).slice(0,100),category:g.category,color:String(g.color||'').slice(0,30),style:String(g.style||'').slice(0,50),season:String(g.season||'').slice(0,30),image_url:'',status:'demo'}};});"
+      }
+    },
+    {
+      "id": "upsert",
+      "name": "保存演示衣物",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "eU7iGyYHSfzH97yv",
+          "cachedResultName": "Wardrobe_MVP"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "garment_id",
+              "keyValue": "={{ $json.garment_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "note",
+      "name": "入库说明",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        -260
+      ],
+      "parameters": {
+        "content": "## 第一版属性入库测试\n编辑「演示衣物输入」后运行：校验类别 → 按 garment_id 更新或新增。\n仅允许 DEMO 前缀；不处理私人图片。\n照片上传、自动识别、抠图及试穿需选定外部服务后接入。",
+        "width": 560,
+        "height": 200
+      }
+    }
+  ],
+  "connections": {
+    "手动测试": {
+      "main": [
+        [
+          {
+            "node": "演示衣物输入",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "演示衣物输入": {
+      "main": [
+        [
+          {
+            "node": "校验衣物属性",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "校验衣物属性": {
+      "main": [
+        [
+          {
+            "node": "保存演示衣物",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

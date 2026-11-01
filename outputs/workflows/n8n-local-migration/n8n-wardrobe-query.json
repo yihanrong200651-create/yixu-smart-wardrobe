@@ -1,0 +1,146 @@
+{
+  "name": "AI衣橱_MVP_衣橱查询",
+  "nodes": [
+    {
+      "id": "manual",
+      "name": "手动测试",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "hook",
+      "name": "演示衣橱查询",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "a923fd05-687f-4007-aeb6-e482a8687f2a",
+      "parameters": {
+        "path": "wardrobe-demo-9ac339d8d26449ecafa95b18d17d8c08",
+        "httpMethod": "GET",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "table",
+      "name": "读取衣橱表",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "eU7iGyYHSfzH97yv",
+          "mode": "list",
+          "cachedResultName": "Wardrobe_MVP"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "pack",
+      "name": "整理衣橱结果",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const garments=$input.all().map(x=>x.json); return [{json:{mode:'demo',notice:'演示衣橱，非用户实际衣物；未接通抠图及试穿服务。',count:garments.length,garments}}];"
+      }
+    },
+    {
+      "id": "response",
+      "name": "返回衣橱",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "note",
+      "name": "使用说明",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        -220
+      ],
+      "parameters": {
+        "content": "## 第一版：演示衣橱查询\n从 Wardrobe_MVP 读取演示衣物供 Dify 推荐。\n仅演示数据；真实个人衣橱上线前必须加入鉴权与用户隔离。\n抠图、图片存储、试穿尚待服务凭据。",
+        "height": 200,
+        "width": 550
+      }
+    }
+  ],
+  "connections": {
+    "手动测试": {
+      "main": [
+        [
+          {
+            "node": "读取衣橱表",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "演示衣橱查询": {
+      "main": [
+        [
+          {
+            "node": "读取衣橱表",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "读取衣橱表": {
+      "main": [
+        [
+          {
+            "node": "整理衣橱结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "整理衣橱结果": {
+      "main": [
+        [
+          {
+            "node": "返回衣橱",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
