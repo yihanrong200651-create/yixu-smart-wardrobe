@@ -1,0 +1,358 @@
+{
+  "id": "wardrobeCutoutV1",
+  "name": "衣序_02入库后抠图_基础或精细",
+  "active": false,
+  "nodes": [
+    {
+      "id": "后端请求",
+      "name": "后端请求",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wardrobe-cutout-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "wardrobe-cutout-v1",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "wardrobeLocalChatAuth",
+          "name": "衣序后端到本地n8n"
+        }
+      }
+    },
+    {
+      "id": "校验明确选择",
+      "name": "校验明确选择",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b=$json.body;\nif(!b||!['basic','advanced'].includes(b.mode))throw new Error('EXPLICIT_MODE_REQUIRED');\nfor(const k of ['user_id','garment_id','job_id'])if(typeof b[k]!=='string'||!b[k])throw new Error('INVALID_JOB');\nreturn [{json:{user_id:b.user_id,garment_id:b.garment_id,job_id:b.job_id,mode:b.mode}}];"
+      }
+    },
+    {
+      "id": "抠图配置_接入后开启",
+      "name": "抠图配置_接入后开启",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const RUN_ENABLED=false;if(!RUN_ENABLED)throw new Error('CONFIGURE_BACKEND_AND_CUTOUT_FIRST');return $input.all();"
+      }
+    },
+    {
+      "id": "API②_后端校验入库并领取任务",
+      "name": "API②_后端校验入库并领取任务",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://backend.invalid/internal/cutout/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "待配置_后端任务鉴权",
+          "name": "待配置_后端任务鉴权"
+        }
+      }
+    },
+    {
+      "id": "验证已入库及任务归属",
+      "name": "验证已入库及任务归属",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const request=$('校验明确选择').first().json;\nif($json.authorized!==true||$json.confirmed!==true||$json.job_claimed!==true||$json.user_id!==request.user_id||$json.garment_id!==request.garment_id||$json.job_id!==request.job_id||$json.mode!==request.mode)throw new Error('CONFIRMED_OWNED_JOB_REQUIRED');\nif(typeof $json.image_url!=='string'||!/^https:\\/\\//.test($json.image_url))throw new Error('HTTPS_IMAGE_URL_REQUIRED');\nif(request.mode==='advanced'&&(typeof $json.target_description!=='string'||!$json.target_description.trim()))throw new Error('TARGET_GARMENT_REQUIRED');\nreturn [{json:{...request,image_url:$json.image_url,target_description:$json.target_description||''}}];"
+      }
+    },
+    {
+      "id": "用户选择基础或精细",
+      "name": "用户选择基础或精细",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "basic",
+              "leftValue": "={{ $json.mode }}",
+              "rightValue": "basic",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "API③_基础抠图_removebg",
+      "name": "API③_基础抠图_removebg",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        -160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.remove.bg/v1.0/removebg",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "image"
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "image_url",
+              "value": "={{ $json.image_url }}"
+            },
+            {
+              "name": "size",
+              "value": "preview"
+            },
+            {
+              "name": "format",
+              "value": "png"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "待配置_removebg",
+          "name": "待配置_removebg"
+        }
+      }
+    },
+    {
+      "id": "API④_精细提取_需适配服务协议",
+      "name": "API④_精细提取_需适配服务协议",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://image-provider.invalid/garment-extract",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "image"
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {image_url:$json.image_url,target_description:$json.target_description,mode:'advanced',output_format:'png'} }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "待配置_精细图像服务",
+          "name": "待配置_精细图像服务"
+        }
+      }
+    },
+    {
+      "id": "校验图片并标记待确认",
+      "name": "校验图片并标记待确认",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const input=$('验证已入库及任务归属').first().json;\nconst bytes=await this.helpers.getBinaryDataBuffer(0,'image');\nif(bytes.length>8*1024*1024)throw new Error('IMAGE_TOO_LARGE');\nconst png=bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a';const jpg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;\nif(!png&&!jpg)throw new Error('INVALID_IMAGE_BINARY');\nreturn [{json:{status:'awaiting_image_confirmation',job_id:input.job_id,garment_id:input.garment_id,mode:input.mode,image_mime:png?'image/png':'image/jpeg',image_base64:bytes.toString('base64'),ai_reconstructed:input.mode==='advanced',label:input.mode==='advanced'?'AI重建展示图，可能改变或补全被遮挡细节':'原图背景移除',replace_original:false}}];"
+      }
+    },
+    {
+      "id": "返回预览_保留原图和入库记录",
+      "name": "返回预览_保留原图和入库记录",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "后端请求": {
+      "main": [
+        [
+          {
+            "node": "校验明确选择",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "校验明确选择": {
+      "main": [
+        [
+          {
+            "node": "抠图配置_接入后开启",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "抠图配置_接入后开启": {
+      "main": [
+        [
+          {
+            "node": "API②_后端校验入库并领取任务",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API②_后端校验入库并领取任务": {
+      "main": [
+        [
+          {
+            "node": "验证已入库及任务归属",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "验证已入库及任务归属": {
+      "main": [
+        [
+          {
+            "node": "用户选择基础或精细",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "用户选择基础或精细": {
+      "main": [
+        [
+          {
+            "node": "API③_基础抠图_removebg",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "API④_精细提取_需适配服务协议",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API③_基础抠图_removebg": {
+      "main": [
+        [
+          {
+            "node": "校验图片并标记待确认",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API④_精细提取_需适配服务协议": {
+      "main": [
+        [
+          {
+            "node": "校验图片并标记待确认",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "校验图片并标记待确认": {
+      "main": [
+        [
+          {
+            "node": "返回预览_保留原图和入库记录",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 120
+  }
+}
