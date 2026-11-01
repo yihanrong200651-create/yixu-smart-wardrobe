@@ -57,3 +57,18 @@ $('#view-draft').onclick=()=>{
 };
 
 document.addEventListener('wardrobe-updated',sync);
+
+// BEGIN navigation bindings: keep independent from backend availability.
+function showPage(name){
+ if(!['wardrobe','jewelry','avatar','stylist'].includes(name))name='wardrobe';
+ $$('.page').forEach(p=>p.classList.toggle('active',p.id===name));
+ $$('nav button').forEach(b=>{const active=b.dataset.page===name;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ window.scrollTo(0,0);
+}
+$$('nav button').forEach(b=>b.onclick=()=>{if(location.hash==='#'+b.dataset.page)showPage(b.dataset.page);else location.hash=b.dataset.page});
+window.addEventListener('hashchange',()=>showPage(location.hash.slice(1)));
+showPage(location.hash.slice(1));
+$$('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;$$('[data-filter]').forEach(t=>t.classList.toggle('selected',t===b));render()});
+$('#search').oninput=render;
+$('#sync').onclick=sync;
+// END navigation bindings
