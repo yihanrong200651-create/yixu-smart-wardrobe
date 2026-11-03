@@ -37,7 +37,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const b=$json.body;\nif(!b||typeof b.user_id!=='string'||!b.user_id||typeof b.source_asset_id!=='string'||!b.source_asset_id)throw new Error('INVALID_IDENTITY');\nif(typeof b.image_url!=='string'||!/^https:\\/\\//.test(b.image_url))throw new Error('HTTPS_IMAGE_URL_REQUIRED');\nreturn [{json:{user_id:b.user_id,source_asset_id:b.source_asset_id,image_url:b.image_url}}];"
+        "jsCode": "const b=$json.body;\nif(!b||typeof b.user_id!=='string'||!b.user_id||typeof b.source_asset_id!=='string'||!b.source_asset_id)throw new Error('INVALID_IDENTITY');\nif(typeof b.image_data!=='string'||b.image_data.length>12*1024*1024||!/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(b.image_data))throw new Error('VALID_IMAGE_DATA_REQUIRED');\nreturn [{json:{user_id:b.user_id,source_asset_id:b.source_asset_id,image_url:b.image_data}}];"
       }
     },
     {

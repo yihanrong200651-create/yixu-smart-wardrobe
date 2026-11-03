@@ -26,8 +26,8 @@ def workflow(id,name,nodes,edges):
 def chain(nodes):return [(a['name'],b['name'],0) for a,b in zip(nodes,nodes[1:])]
 recognition_check=r"""const b=$json.body;
 if(!b||typeof b.user_id!=='string'||!b.user_id||typeof b.source_asset_id!=='string'||!b.source_asset_id)throw new Error('INVALID_IDENTITY');
-if(typeof b.image_url!=='string'||!/^https:\/\//.test(b.image_url))throw new Error('HTTPS_IMAGE_URL_REQUIRED');
-return [{json:{user_id:b.user_id,source_asset_id:b.source_asset_id,image_url:b.image_url}}];"""
+if(typeof b.image_data!=='string'||b.image_data.length>12*1024*1024||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(b.image_data))throw new Error('VALID_IMAGE_DATA_REQUIRED');
+return [{json:{user_id:b.user_id,source_asset_id:b.source_asset_id,image_url:b.image_data}}];"""
 recognition_result="""const choice=$json.choices?.[0];
 if($json.error||choice?.finish_reason!=='stop'||choice.message?.refusal)throw new Error('RECOGNITION_FAILED');
 const raw=choice.message?.content;let f;try{f=JSON.parse(raw);}catch{throw new Error('INVALID_FEATURES');}

@@ -1,6 +1,5 @@
 import {runChat,chatConfigured} from './chat-provider.js';
-import {runImageWorkflow,imageWorkflowConfigured} from './dify-images.js';
-import {analyzeGarment,analysisConfigured} from './garment-analysis.js';
+import {recognizeAttributes,attributesConfigured} from './attribute-analysis.js';
 import express from 'express';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {mkdir,writeFile,unlink,readFile} from 'node:fs/promises';
@@ -16,7 +15,7 @@ const counters=new Map();setInterval(()=>{const now=Date.now();for(const [k,v] o
 function limit(prefix,max){return (req,res,next)=>{const key=prefix+':'+(req.user?.id||req.ip);let row=counters.get(key);if(!row||row.until<Date.now()){row={n:0,until:Date.now()+60000};counters.set(key,row)}if(++row.n>max)return next(fail(429,'RATE_LIMITED'));next()}}
 app.use(limit('global',180));app.use(express.json({limit:'128kb'}));
 app.get('/health',async(req,res)=>{await query('SELECT 1');res.json({ok:true});});
-app.get('/api/status',async(req,res)=>{await query('SELECT 1');res.json({database:true,chatConfigured:chatConfigured(),chatTransport:'local-n8n',imageAnalysisConfigured:imageWorkflowConfigured()||analysisConfigured(),imageWorkflowConfigured:imageWorkflowConfigured()});});
+app.get('/api/status',async(req,res)=>{await query('SELECT 1');res.json({database:true,chatConfigured:chatConfigured(),chatTransport:'local-n8n',imageAnalysisConfigured:attributesConfigured(),imageWorkflowConfigured:false});});
 // Serve only explicit public frontend assets, never the outputs directory or backend files.
 const frontendDir=path.resolve(import.meta.dirname,'../..');
 app.get('/',(req,res)=>res.sendFile('衣序-智能衣橱.html',{root:frontendDir}));
@@ -37,20 +36,12 @@ const analyzing=new Set();
 app.post('/api/garment-analysis',authenticate,limit('analysis',3),async(req,res)=>{
  const assetId=v.id.parse(req.body?.asset_id);const asset=await ownedAsset(assetId,req.user.id);
  if(asset.purpose!=='garment')throw fail(400,'GARMENT_IMAGE_REQUIRED');
- if(!imageWorkflowConfigured()&&!analysisConfigured())throw fail(503,'IMAGE_API_NOT_CONFIGURED');
+ if(!attributesConfigured())throw fail(503,'IMAGE_API_NOT_CONFIGURED');
  if(analyzing.has(req.user.id))throw fail(409,'ANALYSIS_IN_PROGRESS');
  analyzing.add(req.user.id);
  try{
- const [usage]=await query('SELECT coalesce(sum(size_bytes),0) AS total FROM assets WHERE user_id=$1',[req.user.id]);
- if(Number(usage.total)+16*1024*1024>100*1024*1024)throw fail(413,'STORAGE_LIMIT');
- const bytes=await readFile(path.join(uploadDir,asset.storage_key));
- let item,images;
- if(imageWorkflowConfigured()){const d=await runImageWorkflow(bytes,asset.mime,req.user.id);item=d.item;images=[d.cutout,d.ai]}
- else{const d=await analyzeGarment(bytes,asset.mime);item=d.item;images=[{bytes:d.cutout,mime:'image/png'}]}
- const client=await db.connect(),written=[],ids=[];
- try{await client.query('BEGIN');for(const image of images){const id=randomUUID(),key=id+({'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp'}[image.mime]);await writeFile(path.join(uploadDir,key),image.bytes,{flag:'wx'});written.push(key);await client.query('INSERT INTO assets(id,user_id,mime,size_bytes,storage_key,purpose) VALUES($1,$2,$3,$4,$5,$6)',[id,req.user.id,image.mime,image.bytes.length,key,'garment']);ids.push(id)}await client.query('COMMIT')}
- catch(e){await client.query('ROLLBACK');for(const key of written)await unlink(path.join(uploadDir,key)).catch(()=>{});throw e}finally{client.release()}
- res.json({asset_id:ids[0],ai_asset_id:ids[1]||null,source_asset_id:assetId,suggestion:{name:item.name,category:item.category,tags:item.style?[item.style]:[],attributes:{color:item.color,pattern:item.pattern,sleeve:item.sleeve||'',neckline:item.neckline||''}},notes:item.notes,requires_confirmation:true});
+ const original=await readFile(path.join(uploadDir,asset.storage_key));
+ return res.json(await recognizeAttributes(original,asset.mime,req.user.id,assetId));
  }finally{analyzing.delete(req.user.id)}
 });
 app.get('/api/assets/:id',authenticate,async(req,res)=>{const row=await ownedAsset(req.params.id,req.user.id);res.type(row.mime);res.set('Content-Disposition','inline');res.sendFile(row.storage_key,{root:uploadDir});});

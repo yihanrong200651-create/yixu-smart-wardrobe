@@ -1,13 +1,13 @@
 # 分阶段衣物入库与抠图工作流 v1
 
-这是可导入本地 n8n 的未发布模板，不是已联调的图片服务。后端及前端尚未实现本协议；现有聊天工作流保持运行。
+这是可导入本地 n8n 的未发布模板，不是已联调的图片服务。属性识别阶段的后端与前端已接入代码；入库后抠图协议仍待实现。现有聊天工作流保持运行。
 
 ## 01 属性识别
 后端请求 → 校验图片输入 → 启用开关 → 视觉模型 API 直接识别 → 校验结构化属性 → 返回 awaiting_attribute_confirmation。
 
 - Webhook: POST /webhook/wardrobe-attributes-v1（发布后可用）。
 - Header: X-Wardrobe-Token，绑定现有“衣序后端到本地n8n”凭据。仅供可信后端调用，不向浏览器暴露 token。
-- Body: user_id、source_asset_id、image_url。后端先检查图片归属；image_url 必须为后端生成的短期可访问 HTTPS 链接，不能允许用户任意指定地址。当前私有图片存储还没有此签名 URL 桥接，须先实现或另行适配后端传入图片数据。
+- Body: user_id、source_asset_id、image_data。后端检查图片归属并读取私有图片，使用 PNG/JPEG/WebP 的 base64 data URL 传入本地 n8n，再由模型 API 读取。不需要公开私有图片链接；模型供应商需支持 data URL 图片输入。工作流不保存执行数据。
 - API①：n8n 直接调用 OpenAI-compatible /chat/completions 图片识别接口，不经过 Dify。
 - 在“识别配置_接入后开启”节点填写 BASE_URL（例如供应商给出的 HTTPS /v1 基础地址）和 MODEL（确实支持图片输入的模型名）。该地址只由管理员配置，不能从用户请求动态指定。
 - 在“API①_直接调用视觉模型”节点选择 Header Auth 凭据：Name=Authorization，Value=Bearer 加空格加模型 API Key；建议凭据名称为“衣序视觉识别”。密钥仅填 n8n Credentials，不填 Code 节点或工作流 JSON。
@@ -36,3 +36,5 @@
 4. 将两条配置 Code 节点 RUN_ENABLED=false 改为 true，完成测试后发布。当前保持未发布，避免误调用收费服务。
 
 测试：node test.mjs；生成：python build.py。生成器会覆盖 JSON，请同时维护生成器。
+
+2026-11-03：网站 /api/garment-analysis 已改为属性识别专用，不再在入库前抠图。配置 N8N_ATTRIBUTES_WEBHOOK_URL 并发布已配置的工作流后方可启用；密钥缺失时保留手动原图入库。识别阶段返回原图 asset_id，确认保存仍通过 /api/garments。识别与后续抠图服务均未完成真实 API 联调。
