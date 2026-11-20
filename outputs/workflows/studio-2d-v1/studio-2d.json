@@ -1,0 +1,247 @@
+{
+  "name": "衣序_固定形象与多视图2D试穿_v1_待接API",
+  "active": false,
+  "nodes": [
+    {
+      "id": "接收单角度任务",
+      "name": "接收单角度任务",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wardrobe-studio-2d-v1",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "wardrobe-studio-2d-v1"
+    },
+    {
+      "id": "部署地址_请配置",
+      "name": "部署地址_请配置",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const id=$json.body?.task_id;if(!/^[0-9a-f-]{36}$/i.test(id))throw new Error('INVALID_TASK');return [{json:{task_id:id,backend_url:'http://host.docker.internal:3000',adapter_url:'http://IMAGE_ADAPTER_NOT_CONFIGURED/generate'}}];"
+      }
+    },
+    {
+      "id": "读取私有参考图",
+      "name": "读取私有参考图",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('部署地址_请配置').first().json.backend_url + '/internal/studio/tasks/' + $('部署地址_请配置').first().json.task_id + '/input' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "图片API适配器_需实现",
+      "name": "图片API适配器_需实现",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('部署地址_请配置').first().json.adapter_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 240000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "保存真实图片",
+      "name": "保存真实图片",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('部署地址_请配置').first().json.backend_url + '/internal/tasks/' + $('部署地址_请配置').first().json.task_id + '/results' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "image/png"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "成功回写",
+      "name": "成功回写",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('部署地址_请配置').first().json.backend_url + '/internal/tasks/' + $('部署地址_请配置').first().json.task_id + '/callback' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({status:'succeeded',output_asset_ids:[$json.asset_id]}) }}"
+      }
+    },
+    {
+      "id": "失败回写",
+      "name": "失败回写",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        260
+      ],
+      "parameters": {
+        "url": "={{ $('部署地址_请配置').first().json.backend_url + '/internal/tasks/' + $('部署地址_请配置').first().json.task_id + '/callback' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"status\":\"failed\",\"error\":\"图片处理失败，请在 n8n 核对执行记录\"}"
+      }
+    }
+  ],
+  "connections": {
+    "接收单角度任务": {
+      "main": [
+        [
+          {
+            "node": "部署地址_请配置",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "部署地址_请配置": {
+      "main": [
+        [
+          {
+            "node": "读取私有参考图",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "读取私有参考图": {
+      "main": [
+        [
+          {
+            "node": "图片API适配器_需实现",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "失败回写",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "图片API适配器_需实现": {
+      "main": [
+        [
+          {
+            "node": "保存真实图片",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "失败回写",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "保存真实图片": {
+      "main": [
+        [
+          {
+            "node": "成功回写",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "失败回写",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 360,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}
