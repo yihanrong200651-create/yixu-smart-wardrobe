@@ -25,6 +25,9 @@ test('upper and lower volume are independently adjustable; all extremes produce 
  assert.notEqual(model.svg(profile,'front'),model.svg(profile,'back'));
  assert.ok(!model.svg({...profile,hair_color:'<script>'}).includes('<script>'));
  assert.equal((model.sheet(profile).match(/aria-label=/g)||[]).length,4);
+ const light=model.svg({...profile,skin:'light'},'front'),deep=model.svg({...profile,skin:'deep'},'front');
+ const gradientId=s=>s.match(/linearGradient id="([^"]+)"/)[1];
+ assert.notEqual(gradientId(light),gradientId(deep),'Multiple previews must not share differently colored gradient definitions');
 });
 test('side views and try-on inherit the confirmed source; caller cannot change body identity',()=>{
  const altered={...profile,upper_body:90};

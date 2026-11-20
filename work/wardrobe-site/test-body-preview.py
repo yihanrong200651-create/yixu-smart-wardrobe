@@ -68,8 +68,9 @@ with sync_playwright() as p:
     expect(page.locator('#account-session')).to_be_visible()
     page.get_by_role('button',name='我的 AI 形象',exact=False).click()
     expect(page.locator('#studio-front')).to_be_disabled()
-    page.locator('#body-upper_body').focus()
+    page.locator('#body-upper_body').click()
     page.locator('#body-upper_body').press('End')
+    expect(page.locator('#body-upper_body')).to_have_value('100')
     page.get_by_role('button',name='确认当前体型',exact=True).click()
     expect(page.locator('#studio-front')).to_be_enabled()
     page.locator('#studio-front').click()
@@ -81,6 +82,16 @@ with sync_playwright() as p:
     page.locator('#body-lower_body').press('End')
     expect(page.locator('#studio-front')).to_be_disabled()
     assert len(captured)==1,'Slider movements must not submit model jobs'
+    # Visual audit of contrasting extreme profiles, without invoking any API.
+    audit=browser.new_page(viewport={'width':1200,'height':1500})
+    audit.set_content('<html><body style="margin:20px;background:#fff;font:14px sans-serif"></body></html>')
+    audit.add_script_tag(path=str(root/'outputs'/'body-preview.js'))
+    audit.evaluate('''()=>{
+      const cases=[['上身丰满 / 下身纤细',{upper_body:100,lower_body:0,hair_style:'bob',frame:'feminine'}],['上身纤细 / 下身丰满',{upper_body:0,lower_body:100,hip_width:100,thigh_width:100,hair_style:'none',skin:'deep'}],['最大体型',{...Object.fromEntries(WardrobeBody2D.numeric.map(k=>[k,100])),height_cm:210,frame:'masculine'}],['最小体型',{...Object.fromEntries(WardrobeBody2D.numeric.map(k=>[k,0])),height_cm:140,hair_color:'silver'}]];
+      for(const [name,p] of cases){const section=document.createElement('section');section.innerHTML='<h3>'+name+'</h3><div style="display:flex;gap:16px">'+['front','back','left','right'].map(v=>WardrobeBody2D.svg(p,v)).join('')+'</div>';document.body.append(section)}
+    }''')
+    audit.screenshot(path=str(artifacts/'extremes.png'),full_page=True)
+    audit.close()
     assert not errors,errors
     browser.close()
 print('PASS: preview geometry, confirmation/reset, PNG export, mobile fit, mocked API parameter handoff and no model calls while dragging; no JS runtime errors')
