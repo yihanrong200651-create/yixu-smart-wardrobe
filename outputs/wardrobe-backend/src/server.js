@@ -20,7 +20,7 @@ app.get('/api/status',async(req,res)=>{await query('SELECT 1');res.json({databas
 // Serve only explicit public frontend assets, never the outputs directory or backend files.
 const frontendDir=path.resolve(import.meta.dirname,'../..');
 app.get('/',(req,res)=>res.sendFile('衣序-智能衣橱.html',{root:frontendDir}));
-for(const name of ['app.js','intake.js','client.js','enhance.js','enhance.css','polish.css','studio.js','studio.css'])app.get('/'+name,(req,res)=>res.sendFile(name,{root:frontendDir}));
+for(const name of ['app.js','intake.js','client.js','enhance.js','enhance.css','polish.css','studio.js','studio.css','body-preview.js'])app.get('/'+name,(req,res)=>res.sendFile(name,{root:frontendDir}));
 app.use('/assets/category-demo',express.static(path.join(frontendDir,'assets/category-demo'),{dotfiles:'deny',index:false}));
 async function authenticate(req,res,next){const token=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];if(!token)throw fail(401,'AUTH_REQUIRED');const [user]=await query('SELECT u.id,u.email FROM sessions s JOIN users u ON s.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()',[hashToken(token)]);if(!user)throw fail(401,'SESSION_EXPIRED');req.user=user;req.sessionHash=hashToken(token);next();}
 async function session(user){const token=randomBytes(32).toString('base64url');await query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '7 days')",[hashToken(token),user.id]);return {token,expires_in:604800,user:{id:user.id,email:user.email}};}
